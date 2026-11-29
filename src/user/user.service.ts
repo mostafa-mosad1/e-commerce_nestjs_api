@@ -6,6 +6,8 @@ import { User } from './entities/user.entity.js';
 import { Repository } from 'typeorm';
 import { RegisterUserDto } from './dto/register.dto.js';
 import { ExceptionHandler } from '@nestjs/core/errors/exception-handler.js';
+import bcrypt from "bcryptjs";
+
 
 @Injectable()
 export class UserService {
