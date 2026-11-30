@@ -1,13 +1,12 @@
-import { BadRequestException, Get, HttpException, Injectable, NotFoundException } from '@nestjs/common';
-import { CreateUserDto } from './dto/create-user.dto.js';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity.js';
 import { Repository } from 'typeorm';
 import { RegisterUserDto } from './dto/register.dto.js';
-import { ExceptionHandler } from '@nestjs/core/errors/exception-handler.js';
 import bcrypt from "bcryptjs";
 import { loginDto } from './dto/login.dto.js';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 
 
 @Injectable()
@@ -16,7 +15,8 @@ export class UserService {
 
   constructor(
     @InjectRepository(User)
-    private userDB: Repository<User>
+    private userDB: Repository<User> ,
+    private jwtService :JwtService
   ) { }
 
   async createNewUser(registerUserData: RegisterUserDto) {
@@ -52,7 +52,17 @@ export class UserService {
     if (!isMatch) {
       throw new BadRequestException('Invalid email or password ');
     }
-    return user;
+
+    const converttotoken = {
+      id: user.id,
+      password: user.password
+    };
+    this.jwtService.sign(
+      converttotoken
+    )
+    return this.jwtService.sign(
+      converttotoken
+    )  ;
   }
 
   findAll() {

@@ -3,10 +3,27 @@ import { UserService } from './user.service.js';
 import { UserController } from './user.controller.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity.js';
+import { JwtModule } from '@nestjs/jwt';
+import type { JwtSignOptions } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 
 @Module({
   controllers: [UserController],
   providers: [UserService],
-  imports: [TypeOrmModule.forFeature([User])],
+  imports: [
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        return {
+          secret: configService.get<string>('JWT_SECRET'),
+          signOptions: {
+            expiresIn: configService.get<JwtSignOptions['expiresIn']>(
+              'token_expiration',
+            ),
+          },
+        };
+      },
+    }),
+    TypeOrmModule.forFeature([User])],
 })
 export class UserModule {}
