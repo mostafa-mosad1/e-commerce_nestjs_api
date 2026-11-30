@@ -3,6 +3,7 @@ import { UserService } from './user.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { RegisterUserDto } from './dto/register.dto.js';
+import { loginDto } from './dto/login.dto.js';
 
 @Controller('user/auth')
 export class UserController {
@@ -12,6 +13,12 @@ export class UserController {
   @UsePipes(new ValidationPipe({ whitelist: true }))
   create(@Body() createUserDto: RegisterUserDto) {
     return this.userService.createNewUser(createUserDto);
+  }
+
+  @Post("/login")
+  @UsePipes(new ValidationPipe({ whitelist: true }))
+  login(@Body() loginData: loginDto) {
+    return this.userService.loginUser(loginData);
   }
 
   @Get('/findAll')
