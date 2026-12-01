@@ -6,10 +6,11 @@ import { User } from './entities/user.entity.js';
 import { JwtModule } from '@nestjs/jwt';
 import type { JwtSignOptions } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { UserGuard } from './guard/user.guard.js';
 
 @Module({
   controllers: [UserController],
-  providers: [UserService],
+  providers: [UserService, UserGuard],
   imports: [
     JwtModule.registerAsync({
       inject: [ConfigService],

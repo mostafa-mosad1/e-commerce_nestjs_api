@@ -6,7 +6,7 @@ import { Repository } from 'typeorm';
 import { RegisterUserDto } from './dto/register.dto.js';
 import bcrypt from "bcryptjs";
 import { loginDto } from './dto/login.dto.js';
-import { JwtModule, JwtService } from '@nestjs/jwt';
+import {  JwtService } from '@nestjs/jwt';
 
 
 @Injectable()
@@ -15,8 +15,8 @@ export class UserService {
 
   constructor(
     @InjectRepository(User)
-    private userDB: Repository<User> ,
-    private jwtService :JwtService
+    private userDB: Repository<User>,
+    private jwtService: JwtService
   ) { }
 
   async createNewUser(registerUserData: RegisterUserDto) {
@@ -38,7 +38,7 @@ export class UserService {
     const user = await this.userDB.save(newUserData);
     return user;
   }
-  
+
   async loginUser(loginData: loginDto) {
     if (!loginData) {
       throw new BadRequestException('Request body is required');
@@ -53,24 +53,26 @@ export class UserService {
       throw new BadRequestException('Invalid email or password ');
     }
 
-    const converttotoken = {
+    const payload = {
       id: user.id,
-      password: user.password
+      role: user.role,
     };
-    this.jwtService.sign(
-      converttotoken
-    )
-    return this.jwtService.sign(
-      converttotoken
-    )  ;
+    this.generateToken(payload)
+    return this.generateToken(payload);
   }
 
   findAll() {
     return this.userDB.find();
   }
 
-  findOne(id: number) {
-    return this.userDB.findOneBy({ id });
+
+  /**
+   * get current user by id
+   * @param id  id of logged in user
+   * @returns user form database
+   */
+  async getCurrentUser(id: number) {
+    return this.userDB.findOne({ where: { id } });
   }
 
   update(id: number, updateUserDto: UpdateUserDto) {
@@ -79,5 +81,9 @@ export class UserService {
 
   remove(id: number) {
     return `This action removes a #${id} user`;
+  }
+
+  generateToken(payload: { id: number, role: string }) {
+    return this.jwtService.sign(payload);
   }
 }
