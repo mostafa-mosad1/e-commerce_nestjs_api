@@ -61,6 +61,10 @@ export class UserService {
     return this.generateToken(payload);
   }
 
+  /**
+   * find all users
+   * @returns array of users
+   */
   findAll() {
     return this.userDB.find();
   }

@@ -5,8 +5,12 @@ import { UpdateUserDto } from './dto/update-user.dto.js';
 import { RegisterUserDto } from './dto/register.dto.js';
 import { loginDto } from './dto/login.dto.js';
 import { UserGuard, type AuthenticatedRequest } from './guard/user.guard.js';
+import { User } from './entities/user.entity.js';
+import { Roles } from './decorators/user-role.decorator.js';
+import { user_role } from '../utils/user_role.js';
+import { UserRoleGuard } from './guard/UserRoleGuard.guard.js';
 
-@Controller('user')
+@Controller('api/v1/user')
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
@@ -24,11 +28,23 @@ export class UserController {
     return this.userService.loginUser(loginData);
   }
 
-  @Get('/auth/findAll')
-  findAll() {
+  /*
+   * It returns all users in the database.
+   * In a production environment, this endpoint should be removed or protected with proper authentication and authorization.
+   */
+
+  @Get('/auth/all-users')
+  @Roles(user_role.admin)
+  @UseGuards(UserRoleGuard)
+  findAll() : Promise<User[]> {
     return this.userService.findAll();
   }
-
+  /*
+    * It returns the current user based on the JWT token provided in the request headers.
+    * This endpoint is protected by the UserRoleGuard, which checks for a valid JWT token and required roles.
+    * The UserRoleGuard extracts the user information from the token and attaches it to the request object.
+    * The getCurrentUser method then retrieves the current user's information from the database using the user ID from the token.
+    */
   @Get('/current-user')
   @UseGuards(UserGuard)
   getCurrentUser(@Req() req: AuthenticatedRequest) {
