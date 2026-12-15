@@ -12,82 +12,141 @@ import {  JwtService } from '@nestjs/jwt';
 @Injectable()
 export class UserService {
 
-
+  // يحقن مستودع المستخدمين للتعامل مع قاعدة البيانات، وخدمة JWT لإنشاء التوكنات.
   constructor(
     @InjectRepository(User)
     private userDB: Repository<User>,
     private jwtService: JwtService
   ) { }
 
+  // يسجل مستخدمًا جديدًا بعد التأكد من البيانات وعدم استخدام البريد مسبقًا.
   async createNewUser(registerUserData: RegisterUserDto) {
+    // يرفض الطلب إذا لم تصل بيانات التسجيل.
     if (!registerUserData) {
       throw new BadRequestException('Request body is required');
     }
 
+    // يستخرج الحقول المطلوبة لإنشاء المستخدم.
     const { name, email, password, username } = registerUserData;
+
+    // يمنع إنشاء أكثر من حساب بالبريد الإلكتروني نفسه.
     const validNewUser = await this.userDB.findOne({ where: { email } })
     if (validNewUser) throw new BadRequestException("email is already in use")
+
+    // يجزّئ كلمة المرور قبل تخزينها بدل حفظها كنص صريح.
     const salt = bcrypt.genSaltSync(8);
     const hash = bcrypt.hashSync(password, salt);
+
+    // ينشئ كيان المستخدم بالقيم التي ستُحفظ في قاعدة البيانات.
     let newUserData = this.userDB.create({
       name,
       username,
       email,
       password: hash
     });
+
+    // يحفظ المستخدم الجديد ثم يرجع نتيجة الحفظ.
     const user = await this.userDB.save(newUserData);
     return user;
   }
 
+  // يتحقق من بيانات تسجيل الدخول ويرجع JWT عند نجاح التحقق.
   async loginUser(loginData: loginDto) {
+    // يرفض الطلب إذا لم تصل بيانات تسجيل الدخول.
     if (!loginData) {
       throw new BadRequestException('Request body is required');
     }
+
+    // يستخرج البريد وكلمة المرور من بيانات الطلب.
     const { email, password } = loginData;
+
+    // يبحث عن الحساب المرتبط بالبريد الإلكتروني.
     const user = await this.userDB.findOne({ where: { email } });
     if (!user) {
       throw new BadRequestException('Invalid email or password');
     }
+
+    // يقارن كلمة المرور المرسلة بتجزئتها المخزنة في قاعدة البيانات.
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       throw new BadRequestException('Invalid email or password ');
     }
 
+    // يجهز البيانات التي ستُضمّن داخل JWT بعد نجاح تسجيل الدخول.
     const payload = {
       id: user.id,
       role: user.role,
     };
+
+    // هذا الاستدعاء ينشئ توكنًا ولا يستخدم قيمته؛ الاستدعاء التالي هو الذي يُرجع التوكن.
     this.generateToken(payload)
     return this.generateToken(payload);
   }
 
-  /**
-   * find all users
-   * @returns array of users
-   */
+  // يرجع جميع سجلات المستخدمين من قاعدة البيانات.
   findAll() {
     return this.userDB.find();
   }
 
 
-  /**
-   * get current user by id
-   * @param id  id of logged in user
-   * @returns user form database
-   */
+  // يبحث عن مستخدم باستخدام المعرّف المستخرج من بيانات التوكن.
   async getCurrentUser(id: number) {
     return this.userDB.findOne({ where: { id } });
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
+  /*
+   * تدفق تحديث المستخدم:
+   * - UserRoleGuard يتحقق من التوكن ويضع بياناته في req.user.
+   * - UserController يرسل req.user.id و UpdateUserDto إلى هذا الميثود.
+   * - هذا الميثود يستخدم userDB (Repository<User>) لجلب المستخدم وتحديثه في قاعدة البيانات.
+   * - كلمة المرور الجديدة تُجزّأ قبل حفظ المستخدم.
+   */
+  // يحدّث الحقول المرسلة للمستخدم، مع إبقاء الحقول غير المرسلة كما هي.
+  async update(id: number, updateUserDto: UpdateUserDto) {
+    // يتأكد من وجود جسم الطلب قبل محاولة قراءة حقوله.
+    if (!updateUserDto) {
+      throw new BadRequestException('Request body is required');
+    }
+
+    // يجلب المستخدم المطلوب تحديثه.
+    const user = await this.userDB.findOne({ where: { id } });
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    // يحدّث الاسم فقط إذا أُرسل ضمن الطلب.
+    if (updateUserDto.name !== undefined) {
+      user.name = updateUserDto.name;
+    }
+
+    // يحدّث اسم المستخدم فقط إذا أُرسل ضمن الطلب.
+    if (updateUserDto.username !== undefined) {
+      user.username = updateUserDto.username;
+    }
+
+    // يجزّئ كلمة المرور الجديدة قبل تخزينها، إذا أُرسلت.
+    if (updateUserDto.password !== undefined) {
+      user.password = this.decryptToken(updateUserDto.password);
+    }
+
+    // يحفظ التغييرات ويرجع سجل المستخدم بعد التحديث.
+    return this.userDB.save(user);
+
   }
 
+  // هذه الدالة لا تحذف المستخدم حاليًا؛ ترجع رسالة فقط.
   remove(id: number) {
     return `This action removes a #${id} user`;
   }
 
+  // يوقّع البيانات باستخدام إعدادات JwtService ويرجع نص التوكن.
   generateToken(payload: { id: number, role: string }) {
     return this.jwtService.sign(payload);
+  }
+
+  // الاسم مضلل: هذه الدالة تجزّئ النص باستخدام bcrypt ولا تفك تشفيره.
+  decryptToken(token: string) {
+    const slat =bcrypt.genSaltSync(8) ;
+    return bcrypt.hashSync(token, slat);
   }
 }

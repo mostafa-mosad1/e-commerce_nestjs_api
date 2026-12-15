@@ -51,9 +51,11 @@ export class UserController {
     return this.userService.getCurrentUser(req.user.id);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.userService.update(+id, updateUserDto);
+  @Post()
+  @Roles(user_role.admin, user_role.user)
+  @UseGuards(UserRoleGuard)
+  update(@Req() req: AuthenticatedRequest, @Body() updateUserDto: UpdateUserDto) {
+    return this.userService.update(req.user.id, updateUserDto);
   }
 
   @Delete(':id')
