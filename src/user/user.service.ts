@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity.js';
@@ -152,22 +152,21 @@ export class UserService {
     return this.userDB.save(user);
   }
 
-  // هذه الدالة لا تحذف المستخدم حاليًا؛ ترجع رسالة فقط.
   /**
    * Removes a user from the database. can only be done by the user themselves or an admin.
    * @param id  the id of the user to be removed
-   * @param payload  the payload of the user making the request, containing their role
+   * @param payload  the payload of the user making the request
    * @returns  a message indicating whether the user was removed or not
    */
-  async remove(id: number , payload : { role: string }) {
+  async remove(id: number, payload: { id: number; role: string }) {
     const user = await this.userDB.findOne({where: {id}})
     if(!user) throw new BadRequestException('User not found');
-    if(user.id == id || payload.role == user_role.admin) {
-      this.userDB.remove(user);
-      return {message: `User with id ${id} has been removed`};
-    }else {
-      throw new BadRequestException('You are not authorized to delete this user');
+    if (payload.id !== id && payload.role !== user_role.admin) {
+      throw new ForbiddenException('You are not authorized to delete this user');
     }
+
+    await this.userDB.remove(user);
+    return {message: `User with id ${id} has been removed`};
   }
 
   // يوقّع البيانات باستخدام إعدادات JwtService ويرجع نص التوكن.
