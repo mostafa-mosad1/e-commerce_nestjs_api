@@ -85,6 +85,9 @@ export class UserRoleGuard implements CanActivate {
 }
 
 /*
+* UserRoleGuard.guard.ts
+* هذا الـ guard يتحقق من صلاحية JWT ودور المستخدم قبل السماح بتنفيذ المسار.
+* يقرأ الأدوار المطلوبة من metadata التي يحددها @Roles على المسار أو الـ controller.
  * تسلسل الشغل الذي اتعمل لحل المشكلة:
  * 1. راجعنا user.controller.ts ولاحظنا أن الـ controller يستورد UserRoleGuard.
  * 2. في الملف الحالي، UserRoleGuard.guard.ts، شلنا استيراد وحقن UserController

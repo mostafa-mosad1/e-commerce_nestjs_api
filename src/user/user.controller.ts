@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe, UsePipes, ValidationPipe, HttpCode, HttpStatus, Header, Headers, Request, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe, UsePipes, ValidationPipe, HttpCode, HttpStatus, Header, Headers, Request, Req, UseGuards, Put } from '@nestjs/common';
 import { UserService } from './user.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
@@ -51,15 +51,24 @@ export class UserController {
     return this.userService.getCurrentUser(req.user.id);
   }
 
-  @Post()
+  // @Put()
+  // @Roles(user_role.admin, user_role.user)
+  // @UseGuards(UserRoleGuard)
+  // update(@Req() req: AuthenticatedRequest, @Body() updateUserDto: UpdateUserDto) {
+  //   return this.userService.update(req.user.id, updateUserDto);
+  // }
+
+  @Put()
   @Roles(user_role.admin, user_role.user)
   @UseGuards(UserRoleGuard)
   update(@Req() req: AuthenticatedRequest, @Body() updateUserDto: UpdateUserDto) {
-    return this.userService.update(req.user.id, updateUserDto);
+    return this.userService.updateUser(req.user.id, updateUserDto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.userService.remove(+id);
+  @Roles(user_role.admin, user_role.user)
+  @UseGuards(UserRoleGuard)
+  remove(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest) {
+    return this.userService.remove(id, req.user);
   }
 }

@@ -7,6 +7,7 @@ import { RegisterUserDto } from './dto/register.dto.js';
 import bcrypt from "bcryptjs";
 import { loginDto } from './dto/login.dto.js';
 import {  JwtService } from '@nestjs/jwt';
+import { user_role } from '../utils/user_role.js';
 
 
 @Injectable()
@@ -133,10 +134,40 @@ export class UserService {
     return this.userDB.save(user);
 
   }
+  /**
+   * 
+   * @param id
+   * @param updateUserDto 
+   * @returns 
+   */
+  async updateUser (id: number, updateUserDto: UpdateUserDto) {
+    const {name,username,password} = updateUserDto;
+    const user = await this.userDB.findOne({ where: { id } });
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+    user.name = name ?? user.name;
+    user.username = username ?? user.username;
+    user.password = password ? await this.decryptToken(password) : user.password;
+    return this.userDB.save(user);
+  }
 
   // هذه الدالة لا تحذف المستخدم حاليًا؛ ترجع رسالة فقط.
-  remove(id: number) {
-    return `This action removes a #${id} user`;
+  /**
+   * Removes a user from the database. can only be done by the user themselves or an admin.
+   * @param id  the id of the user to be removed
+   * @param payload  the payload of the user making the request, containing their role
+   * @returns  a message indicating whether the user was removed or not
+   */
+  async remove(id: number , payload : { role: string }) {
+    const user = await this.userDB.findOne({where: {id}})
+    if(!user) throw new BadRequestException('User not found');
+    if(user.id == id || payload.role == user_role.admin) {
+      this.userDB.remove(user);
+      return {message: `User with id ${id} has been removed`};
+    }else {
+      throw new BadRequestException('You are not authorized to delete this user');
+    }
   }
 
   // يوقّع البيانات باستخدام إعدادات JwtService ويرجع نص التوكن.
@@ -145,8 +176,13 @@ export class UserService {
   }
 
   // الاسم مضلل: هذه الدالة تجزّئ النص باستخدام bcrypt ولا تفك تشفيره.
-  decryptToken(token: string) {
+  /**
+   * hashes the provided password using bcrypt.
+   * @param password  plain text password to be hashed
+   * @returns hashed password
+   */
+  decryptToken(password: string) {
     const slat =bcrypt.genSaltSync(8) ;
-    return bcrypt.hashSync(token, slat);
+    return bcrypt.hashSync(password, slat);
   }
 }
